@@ -1,7 +1,9 @@
 <!DOCTYPE html>
-<html>
+<html lang="ja">
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apple Music Playlist Adder</title>
     <style>
         body {
             width: 350px;
@@ -28,6 +30,7 @@
             border-radius: 10px;
             padding: 15px;
             margin-bottom: 15px;
+            -webkit-backdrop-filter: blur(10px);
             backdrop-filter: blur(10px);
         }
         
@@ -162,6 +165,67 @@
             opacity: 0.8;
             margin-top: 5px;
         }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .input-tabs {
+            display: flex;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .tab-button {
+            flex: 1;
+            padding: 8px 12px;
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.7);
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s;
+        }
+        
+        .tab-button.active {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            font-weight: 500;
+        }
+        
+        .tab-button:hover:not(.active) {
+            background: rgba(255, 255, 255, 0.1);
+            color: rgba(255, 255, 255, 0.9);
+        }
+        
+        .input-content {
+            margin-top: 10px;
+        }
+        
+        .json-textarea {
+            width: 100%;
+            min-height: 120px;
+            padding: 8px;
+            border: none;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+            font-size: 12px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            resize: vertical;
+            box-sizing: border-box;
+        }
+        
+        .json-textarea:focus {
+            outline: 2px solid #4CAF50;
+            background: white;
+        }
+        
+        .json-textarea::placeholder {
+            color: #666;
+        }
     </style>
 </head>
 <body>
@@ -176,11 +240,36 @@
         </div>
         
         <div class="input-group">
-            <label for="jsonFile">JSONファイル:</label>
-            <div class="file-upload">
-                <input type="file" id="jsonFile" accept=".json">
-                <label for="jsonFile" class="file-upload-label">📁 JSONファイルを選択</label>
+            <label>JSON データ:</label>
+            <div class="input-tabs">
+                <button type="button" class="tab-button active" id="fileTab">📁 ファイル</button>
+                <button type="button" class="tab-button" id="textTab">📝 テキスト</button>
             </div>
+            
+            <div class="input-content" id="fileInput">
+                <div class="file-upload">
+                    <input type="file" id="jsonFile" accept=".json">
+                    <label for="jsonFile" class="file-upload-label">📁 JSONファイルを選択</label>
+                </div>
+            </div>
+            
+            <div class="input-content hidden" id="textInput">
+                <textarea 
+                    id="jsonText" 
+                    class="json-textarea" 
+                    placeholder='[
+  {
+    "name": "Song Title",
+    "artist": "Artist Name",
+    "album": "Album Name"
+  },
+  {
+    "title": "Another Song",
+    "artist": "Another Artist"
+  }
+]'></textarea>
+            </div>
+            
             <div class="song-count" id="songCount"></div>
         </div>
         
@@ -197,11 +286,11 @@
     
     <button class="button" id="startButton">楽曲追加を開始</button>
     
-    <div class="progress" id="progressContainer" style="display: none;">
+    <div class="progress hidden" id="progressContainer">
         <div class="progress-bar" id="progressBar"></div>
     </div>
     
-    <div class="status" id="status" style="display: none;"></div>
+    <div class="status hidden" id="status"></div>
     
     <script src="popup.js"></script>
 </body>

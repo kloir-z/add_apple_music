@@ -1,6 +1,7 @@
 document.addEventListener('DOMContentLoaded', function() {
     const playlistNameInput = document.getElementById('playlistName');
     const jsonFileInput = document.getElementById('jsonFile');
+    const jsonTextInput = document.getElementById('jsonText');
     const delayTimeSelect = document.getElementById('delayTime');
     const startButton = document.getElementById('startButton');
     const statusDiv = document.getElementById('status');
@@ -8,7 +9,14 @@ document.addEventListener('DOMContentLoaded', function() {
     const progressBar = document.getElementById('progressBar');
     const songCountDiv = document.getElementById('songCount');
     
+    // タブ関連の要素
+    const fileTab = document.getElementById('fileTab');
+    const textTab = document.getElementById('textTab');
+    const fileInput = document.getElementById('fileInput');
+    const textInput = document.getElementById('textInput');
+    
     let selectedSongs = [];
+    let currentInputMode = 'file'; // 'file' または 'text'
     
     // 設定を復元
     chrome.storage.local.get(['playlistName', 'delayTime'], function(result) {
@@ -30,6 +38,65 @@ document.addEventListener('DOMContentLoaded', function() {
     
     playlistNameInput.addEventListener('change', saveSettings);
     delayTimeSelect.addEventListener('change', saveSettings);
+    
+    // タブ切り替え機能
+    function switchTab(mode) {
+        currentInputMode = mode;
+        
+        if (mode === 'file') {
+            fileTab.classList.add('active');
+            textTab.classList.remove('active');
+            fileInput.classList.remove('hidden');
+            textInput.classList.add('hidden');
+        } else {
+            fileTab.classList.remove('active');
+            textTab.classList.add('active');
+            fileInput.classList.add('hidden');
+            textInput.classList.remove('hidden');
+        }
+        
+        // 入力をクリア
+        selectedSongs = [];
+        songCountDiv.textContent = '';
+        startButton.disabled = true;
+    }
+    
+    fileTab.addEventListener('click', () => switchTab('file'));
+    textTab.addEventListener('click', () => switchTab('text'));
+    
+    // テキスト入力処理
+    jsonTextInput.addEventListener('input', function() {
+        const text = this.value.trim();
+        if (text) {
+            try {
+                const jsonData = JSON.parse(text);
+                selectedSongs = processJsonData(jsonData);
+                
+                if (selectedSongs.length > 0) {
+                    songCountDiv.textContent = `${selectedSongs.length}曲が見つかりました`;
+                    songCountDiv.style.color = '#4CAF50';
+                    startButton.disabled = false;
+                    showStatus(`✅ ${selectedSongs.length}曲を読み込みました`, 'success');
+                } else {
+                    songCountDiv.textContent = '有効な楽曲が見つかりませんでした';
+                    songCountDiv.style.color = '#f44336';
+                    startButton.disabled = true;
+                    showStatus('❌ 有効な楽曲が見つかりませんでした', 'error');
+                }
+            } catch (error) {
+                songCountDiv.textContent = 'JSON形式エラー';
+                songCountDiv.style.color = '#f44336';
+                startButton.disabled = true;
+                if (text.length > 10) { // 短いテキストではエラー表示しない
+                    showStatus('❌ JSON形式が正しくありません', 'error');
+                }
+            }
+        } else {
+            selectedSongs = [];
+            songCountDiv.textContent = '';
+            startButton.disabled = true;
+        }
+    });
     
     // JSONファイル選択処理
     jsonFileInput.addEventListener('change', function(event) {
@@ -106,7 +173,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function showStatus(message, type) {
         statusDiv.textContent = message;
         statusDiv.className = `status ${type}`;
-        statusDiv.style.display = 'block';
+        statusDiv.classList.remove('hidden');
     }
     
     // プログレスバー更新
@@ -116,7 +183,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         if (current === total) {
             setTimeout(() => {
-                progressContainer.style.display = 'none';
+                progressContainer.classList.add('hidden');
             }, 2000);
         }
     }
@@ -124,7 +191,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // 楽曲追加開始
     startButton.addEventListener('click', async function() {
         if (selectedSongs.length === 0) {
-            showStatus('❌ JSONファイルを選択してください', 'error');
+            const inputSource = currentInputMode === 'file' ? 'JSONファイル' : 'JSONテキスト';
+            showStatus(`❌ ${inputSource}を入力してください`, 'error');
             return;
         }
         
@@ -148,7 +216,7 @@ document.addEventListener('DOMContentLoaded', function() {
         // UIを無効化
         startButton.disabled = true;
         startButton.textContent = '処理中...';
-        progressContainer.style.display = 'block';
+        progressContainer.classList.remove('hidden');
         progressBar.style.width = '0%';
         
         showStatus(`🎵 ${selectedSongs.length}曲の追加を開始しています...`, 'info');
