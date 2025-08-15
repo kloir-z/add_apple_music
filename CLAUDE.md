@@ -38,36 +38,23 @@ Songs are processed sequentially with configurable delays (1000ms to 5000ms) to 
 
 - Uses `[data-testid="search-input__text-field"]` for search input
 - Searches for songs via `[data-testid="top-search-result"]` with subtitle containing "曲"
-- **Enhanced Matching**: Validates search results using `aria-label` attribute to ensure both song title and artist name match (partial string matching)
+- Validates search results using `aria-label` attribute for title and artist matching
 - Clicks `[data-testid="more-button"]` to open context menu
 - Hovers over "プレイリストに追加" menu item to reveal playlist submenu
 - Selects target playlist by `button[title="{playlistName}"]`
-
-### Matching Accuracy Improvements
-
-The extension now implements enhanced song matching to reduce false positives:
-- Checks that search results contain "曲" (song indicator)
-- Validates `aria-label` format: "song title · 曲 · artist name"  
-- Performs case-insensitive partial matching for both title and artist
-- Logs detailed information for debugging mismatches
 
 ### User Interface Features
 
 The popup interface provides two input methods:
 
 #### File Upload Mode
-- Traditional file picker for JSON files
-- Drag-and-drop support via file input
-- File type validation (`.json` only)
+- File picker for JSON files with `.json` validation
 
 #### Text Input Mode  
-- Direct JSON text paste into textarea
-- Real-time JSON syntax validation
+- Direct JSON text paste with real-time validation
 - Live song count display
-- Monospace font for better readability
-- Placeholder with example JSON format
 
-Both modes use the same song processing pipeline and provide identical functionality.
+Both modes use the same song processing pipeline.
 
 ### Error Handling
 
@@ -90,5 +77,3 @@ The content script includes comprehensive error tracking with specific error cat
 - No build process - uses vanilla JavaScript
 - Sample data provided in `input/spotify-playlist.json` with 1000 songs
 - Extensive console logging for debugging throughout the automation process
-- HTML follows accessibility standards with proper `lang`, `title`, and `viewport` meta tags
-- CSS uses vendor prefixes for cross-browser compatibility (e.g., `-webkit-backdrop-filter`)
