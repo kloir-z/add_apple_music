@@ -72,13 +72,14 @@ document.addEventListener('DOMContentLoaded', function() {
         if (Array.isArray(jsonData)) {
             songs = jsonData.map(item => {
                 if (typeof item === 'string') {
-                    return item;
+                    // 文字列の場合は、名前とアーティストを分離するのが難しいので、検索クエリとして保持
+                    return { searchQuery: item, name: item, artist: '' };
                 } else if (item.name && item.artist) {
-                    return `${item.name} ${item.artist}`;
+                    return { searchQuery: `${item.name} ${item.artist}`, name: item.name, artist: item.artist };
                 } else if (item.title && item.artist) {
-                    return `${item.title} ${item.artist}`;
+                    return { searchQuery: `${item.title} ${item.artist}`, name: item.title, artist: item.artist };
                 } else if (item.song && item.artist) {
-                    return `${item.song} ${item.artist}`;
+                    return { searchQuery: `${item.song} ${item.artist}`, name: item.song, artist: item.artist };
                 } else {
                     console.warn('楽曲情報の形式が不正です:', item);
                     return null;
@@ -87,11 +88,11 @@ document.addEventListener('DOMContentLoaded', function() {
         } else if (jsonData.songs && Array.isArray(jsonData.songs)) {
             songs = jsonData.songs.map(song => {
                 if (typeof song === 'string') {
-                    return song;
+                    return { searchQuery: song, name: song, artist: '' };
                 } else if (song.name && song.artist) {
-                    return `${song.name} ${song.artist}`;
+                    return { searchQuery: `${song.name} ${song.artist}`, name: song.name, artist: song.artist };
                 } else if (song.title && song.artist) {
-                    return `${song.title} ${song.artist}`;
+                    return { searchQuery: `${song.title} ${song.artist}`, name: song.title, artist: song.artist };
                 } else {
                     return null;
                 }

@@ -30,31 +30,32 @@ async function handleAddSongsToPlaylist(songQueries, playlistName, delayBetweenS
     };
     
     for (let i = 0; i < songQueries.length; i++) {
-        const songQuery = songQueries[i];
-        console.log(`\n🎵 [${i + 1}/${songQueries.length}] 処理中: "${songQuery}"`);
+        const songData = songQueries[i];
+        const displayName = songData.searchQuery || `${songData.name} ${songData.artist}`;
+        console.log(`\n🎵 [${i + 1}/${songQueries.length}] 処理中: "${displayName}"`);
         
         // ポップアップに進捗を通知
         chrome.runtime.sendMessage({
             action: 'updateProgress',
             current: i + 1,
             total: songQueries.length,
-            currentSong: songQuery
+            currentSong: displayName
         });
         
         try {
-            const success = await addSongToPlaylist(songQuery, playlistName);
+            const success = await addSongToPlaylist(songData, playlistName);
             if (success) {
                 results.successful++;
-                console.log(`✅ [${i + 1}/${songQueries.length}] 成功: "${songQuery}"`);
+                console.log(`✅ [${i + 1}/${songQueries.length}] 成功: "${displayName}"`);
             } else {
                 results.failed++;
-                results.errors.push({ song: songQuery, error: '処理失敗' });
-                console.log(`❌ [${i + 1}/${songQueries.length}] 失敗: "${songQuery}"`);
+                results.errors.push({ song: displayName, error: '処理失敗' });
+                console.log(`❌ [${i + 1}/${songQueries.length}] 失敗: "${displayName}"`);
             }
         } catch (error) {
             results.failed++;
-            results.errors.push({ song: songQuery, error: error.message });
-            console.error(`💥 [${i + 1}/${songQueries.length}] 例外発生: "${songQuery}" - ${error.message}`);
+            results.errors.push({ song: displayName, error: error.message });
+            console.error(`💥 [${i + 1}/${songQueries.length}] 例外発生: "${displayName}" - ${error.message}`);
         }
         
         // 最後の楽曲でなければ待機
@@ -87,9 +88,11 @@ async function handleAddSongsToPlaylist(songQueries, playlistName, delayBetweenS
 }
 
 // 単一楽曲をプレイリストに追加する関数 (complete_workflow.jsから移植)
-async function addSongToPlaylist(songQuery, playlistName = 'spotify-chill') {
+async function addSongToPlaylist(songData, playlistName = 'spotify-chill') {
+    const searchQuery = songData.searchQuery || `${songData.name} ${songData.artist}`;
     console.log('=== Apple Music 楽曲追加開始 ===');
-    console.log(`検索クエリ: "${songQuery}"`);
+    console.log(`検索クエリ: "${searchQuery}"`);
+    console.log(`曲名: "${songData.name}", アーティスト: "${songData.artist}"`);
     console.log(`対象プレイリスト: "${playlistName}"`);
     
     try {
@@ -105,7 +108,7 @@ async function addSongToPlaylist(songQuery, playlistName = 'spotify-chill') {
         
         // Reactの場合のvalue設定
         const nativeInputValueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-        nativeInputValueSetter.call(searchInput, songQuery);
+        nativeInputValueSetter.call(searchInput, searchQuery);
         
         // フォーム送信を試行
         const form = searchInput.closest('form');
@@ -130,15 +133,24 @@ async function addSongToPlaylist(songQuery, playlistName = 'spotify-chill') {
         // ステップ2: 楽曲検索結果の取得と3点メニューをクリック
         console.log('\n--- ステップ2: 楽曲選択と3点メニュー ---');
         
-        function findSongResults() {
+        function findSongResults(songData) {
             const searchResults = document.querySelectorAll('[data-testid="top-search-result"]');
             const songResults = [];
 
             searchResults.forEach(result => {
                 const subtitle = result.querySelector('[data-testid="top-search-result-subtitle"]');
                 if (subtitle && subtitle.textContent.includes('曲')) {
-                    songResults.push(result);
-                    console.log('曲を発見:', subtitle.textContent);
+                    // aria-labelでアーティスト名とタイトルの部分一致を確認
+                    const ariaLabel = result.getAttribute('aria-label') || '';
+                    const titleMatch = ariaLabel.toLowerCase().includes(songData.name.toLowerCase());
+                    const artistMatch = ariaLabel.toLowerCase().includes(songData.artist.toLowerCase());
+                    
+                    if (titleMatch && artistMatch) {
+                        songResults.push(result);
+                        console.log('曲を発見（精度向上版）:', subtitle.textContent, 'aria-label:', ariaLabel);
+                    } else {
+                        console.log('曲は見つかったが一致しない:', subtitle.textContent, 'aria-label:', ariaLabel);
+                    }
                 }
             });
 
@@ -155,17 +167,18 @@ async function addSongToPlaylist(songQuery, playlistName = 'spotify-chill') {
             return false;
         }
         
-        const songs = findSongResults();
+        const songs = findSongResults(songData);
         console.log('見つかった曲の数:', songs.length);
         
         if (songs.length === 0) {
-            console.warn(`⚠️ 楽曲が見つかりませんでした: "${songQuery}"`);
+            console.warn(`⚠️ 楽曲が見つかりませんでした: "${searchQuery}"`);
             console.log('🔍 検索結果の詳細:');
             const allResults = document.querySelectorAll('[data-testid="top-search-result"]');
             console.log(`総検索結果数: ${allResults.length}`);
             allResults.forEach((result, index) => {
                 const subtitle = result.querySelector('[data-testid="top-search-result-subtitle"]');
-                console.log(`結果 ${index + 1}: ${subtitle ? subtitle.textContent : '不明'}`);
+                const ariaLabel = result.getAttribute('aria-label') || '';
+                console.log(`結果 ${index + 1}: ${subtitle ? subtitle.textContent : '不明'}, aria-label: ${ariaLabel}`);
             });
             throw new Error('楽曲が見つかりませんでした');
         }
@@ -220,7 +233,7 @@ async function addSongToPlaylist(songQuery, playlistName = 'spotify-chill') {
         if (playlistButton) {
             console.log(`${playlistName}ボタンを発見、クリック中...`);
             playlistButton.click();
-            console.log(`✅ "${songQuery}" を "${playlistName}" に追加しました！`);
+            console.log(`✅ "${searchQuery}" を "${playlistName}" に追加しました！`);
             return true;
         } else {
             // 代替方法: テキストでプレイリストを探す
@@ -233,7 +246,7 @@ async function addSongToPlaylist(songQuery, playlistName = 'spotify-chill') {
             if (targetPlaylistButton) {
                 console.log('代替方法でプレイリストボタンを発見、クリック中...');
                 targetPlaylistButton.click();
-                console.log(`✅ "${songQuery}" を "${playlistName}" に追加しました！`);
+                console.log(`✅ "${searchQuery}" を "${playlistName}" に追加しました！`);
                 return true;
             } else {
                 throw new Error(`プレイリスト "${playlistName}" が見つかりませんでした`);
@@ -242,10 +255,10 @@ async function addSongToPlaylist(songQuery, playlistName = 'spotify-chill') {
         
     } catch (error) {
         console.error('❌ エラー:', error.message);
-        console.error(`❌ "${songQuery}" の追加に失敗しました`);
+        console.error(`❌ "${searchQuery}" の追加に失敗しました`);
         console.log('📝 失敗の詳細: ', {
             timestamp: new Date().toISOString(),
-            query: songQuery,
+            query: searchQuery,
             playlist: playlistName,
             error: error.message,
             step: getErrorStep(error.message)
