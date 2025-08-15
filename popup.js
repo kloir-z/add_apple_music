@@ -3,6 +3,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const jsonFileInput = document.getElementById('jsonFile');
     const jsonTextInput = document.getElementById('jsonText');
     const delayTimeSelect = document.getElementById('delayTime');
+    const searchDelaySelect = document.getElementById('searchDelay');
     const startButton = document.getElementById('startButton');
     const statusDiv = document.getElementById('status');
     const progressContainer = document.getElementById('progressContainer');
@@ -19,12 +20,15 @@ document.addEventListener('DOMContentLoaded', function() {
     let currentInputMode = 'file'; // 'file' または 'text'
     
     // 設定を復元
-    chrome.storage.local.get(['playlistName', 'delayTime'], function(result) {
+    chrome.storage.local.get(['playlistName', 'delayTime', 'searchDelay'], function(result) {
         if (result.playlistName) {
             playlistNameInput.value = result.playlistName;
         }
         if (result.delayTime) {
             delayTimeSelect.value = result.delayTime;
+        }
+        if (result.searchDelay) {
+            searchDelaySelect.value = result.searchDelay;
         }
     });
     
@@ -32,12 +36,14 @@ document.addEventListener('DOMContentLoaded', function() {
     function saveSettings() {
         chrome.storage.local.set({
             playlistName: playlistNameInput.value,
-            delayTime: delayTimeSelect.value
+            delayTime: delayTimeSelect.value,
+            searchDelay: searchDelaySelect.value
         });
     }
     
     playlistNameInput.addEventListener('change', saveSettings);
     delayTimeSelect.addEventListener('change', saveSettings);
+    searchDelaySelect.addEventListener('change', saveSettings);
     
     // タブ切り替え機能
     function switchTab(mode) {
@@ -207,6 +213,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         const playlistName = playlistNameInput.value.trim();
         const delayTime = parseInt(delayTimeSelect.value);
+        const searchDelay = parseInt(searchDelaySelect.value);
         
         if (!playlistName) {
             showStatus('❌ プレイリスト名を入力してください', 'error');
@@ -227,7 +234,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 action: 'addSongsToPlaylist',
                 songs: selectedSongs,
                 playlistName: playlistName,
-                delayTime: delayTime
+                delayTime: delayTime,
+                searchDelay: searchDelay
             });
             
             if (response.success) {

@@ -4,7 +4,7 @@
 // メッセージリスナー
 chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
     if (request.action === 'addSongsToPlaylist') {
-        handleAddSongsToPlaylist(request.songs, request.playlistName, request.delayTime)
+        handleAddSongsToPlaylist(request.songs, request.playlistName, request.delayTime, request.searchDelay)
             .then(results => {
                 sendResponse({ success: true, results: results });
             })
@@ -16,7 +16,7 @@ chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
 });
 
 // 複数楽曲をプレイリストに追加する関数
-async function handleAddSongsToPlaylist(songQueries, playlistName, delayBetweenSongs = 2000) {
+async function handleAddSongsToPlaylist(songQueries, playlistName, delayBetweenSongs = 2000, searchDelay = 800) {
     console.log('=== Apple Music 拡張機能: 複数楽曲の一括追加開始 ===');
     console.log(`対象プレイリスト: "${playlistName}"`);
     console.log(`処理対象楽曲数: ${songQueries.length}`);
@@ -43,7 +43,7 @@ async function handleAddSongsToPlaylist(songQueries, playlistName, delayBetweenS
         });
         
         try {
-            const success = await addSongToPlaylist(songData, playlistName);
+            const success = await addSongToPlaylist(songData, playlistName, searchDelay);
             if (success) {
                 results.successful++;
                 console.log(`✅ [${i + 1}/${songQueries.length}] 成功: "${displayName}"`);
@@ -88,7 +88,7 @@ async function handleAddSongsToPlaylist(songQueries, playlistName, delayBetweenS
 }
 
 // 単一楽曲をプレイリストに追加する関数 (complete_workflow.jsから移植)
-async function addSongToPlaylist(songData, playlistName = 'spotify-chill') {
+async function addSongToPlaylist(songData, playlistName = 'spotify-chill', searchDelay = 800) {
     const searchQuery = songData.searchQuery || `${songData.name} ${songData.artist}`;
     console.log('=== Apple Music 楽曲追加開始 ===');
     console.log(`検索クエリ: "${searchQuery}"`);
@@ -127,8 +127,8 @@ async function addSongToPlaylist(songData, playlistName = 'spotify-chill') {
         }
         
         // 検索結果の表示を待機
-        console.log('検索結果を待機中...');
-        await new Promise(resolve => setTimeout(resolve, 800));
+        console.log(`検索結果を待機中...${searchDelay}ms`);
+        await new Promise(resolve => setTimeout(resolve, searchDelay));
         
         // ステップ2: 楽曲検索結果の取得と3点メニューをクリック
         console.log('\n--- ステップ2: 楽曲選択と3点メニュー ---');
@@ -188,18 +188,26 @@ async function addSongToPlaylist(songData, playlistName = 'spotify-chill') {
             throw new Error('詳細ボタンをクリックできませんでした');
         }
         
-        // メニューの表示を待機
+        // メニューの表示を待機（100ms間隔で確認）
         console.log('コンテキストメニューを待機中...');
-        await new Promise(resolve => setTimeout(resolve, 800));
+        
+        // プレイリストに追加メニューを探す（最大5回試行）
+        let addToPlaylistElements = [];
+        for (let attempt = 0; attempt < 5; attempt++) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+            addToPlaylistElements = Array.from(document.querySelectorAll('*')).filter(el => {
+                const text = el.textContent || '';
+                return text.includes('プレイリストに追加');
+            });
+            
+            if (addToPlaylistElements.length > 0) {
+                console.log(`コンテキストメニュー発見（${attempt + 1}回目）`);
+                break;
+            }
+        }
         
         // ステップ3: プレイリストに追加
         console.log('\n--- ステップ3: プレイリストに追加 ---');
-        
-        // プレイリストに追加メニューを探す
-        const addToPlaylistElements = Array.from(document.querySelectorAll('*')).filter(el => {
-            const text = el.textContent || '';
-            return text.includes('プレイリストに追加');
-        });
         
         if (addToPlaylistElements.length === 0) {
             throw new Error('プレイリストに追加メニューが見つかりません');
@@ -224,11 +232,19 @@ async function addSongToPlaylist(songData, playlistName = 'spotify-chill') {
         
         console.log('プレイリストに追加メニューにホバー中...');
         
-        // サブメニューの表示を待機
-        await new Promise(resolve => setTimeout(resolve, 800));
+        // サブメニューの表示を待機（100ms間隔で確認）
+        let playlistButton = null;
+        for (let attempt = 0; attempt < 5; attempt++) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+            playlistButton = document.querySelector(`button[title="${playlistName}"]`);
+            
+            if (playlistButton) {
+                console.log(`プレイリストボタン発見（${attempt + 1}回目）`);
+                break;
+            }
+        }
         
         // 指定したプレイリストボタンを探してクリック
-        const playlistButton = document.querySelector(`button[title="${playlistName}"]`);
         
         if (playlistButton) {
             console.log(`${playlistName}ボタンを発見、クリック中...`);
